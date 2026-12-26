@@ -59,8 +59,7 @@
     <noscript>Activa JavaScript i torna a obrir l’enllaç del correu.</noscript>
     <form id="password-form" hidden>
       <label for="password">Contrasenya nova</label>
-      <input id="password" type="password" autocomplete="new-password" aria-describedby="hint" minlength="12" required>
-      <small id="hint">Fes servir almenys 12 caràcters.</small>
+      <input id="password" type="password" autocomplete="new-password" required>
       <label for="confirmation">Repeteix la contrasenya</label>
       <input id="confirmation" type="password" autocomplete="new-password" required>
       <button id="submit" type="submit">Desa la contrasenya</button>
@@ -160,11 +159,6 @@
         event.preventDefault();
         if (!accessToken || submit.disabled) return;
         error.textContent = '';
-        if (password.value.length < 12) {
-          error.textContent = 'La contrasenya ha de tenir almenys 12 caràcters.';
-          password.focus();
-          return;
-        }
         if (password.value !== confirmation.value) {
           error.textContent = 'Les contrasenyes no coincideixen.';
           confirmation.focus();
