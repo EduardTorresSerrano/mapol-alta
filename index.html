@@ -82,6 +82,7 @@
       const hash = new URLSearchParams(location.hash.slice(1));
       const query = new URLSearchParams(location.search);
       const linkType = hash.get('type');
+      const invitacio = linkType === 'invite';
       const hasLinkError = ['error', 'error_code', 'error_description'].some(
         key => hash.has(key) || query.has(key)
       );
@@ -171,7 +172,9 @@
         try {
           const response = await requestUser('PUT', JSON.stringify({ password: password.value }));
           if (response.ok) {
-            closeForm('Contrasenya desada. Ja pots obrir el Centre Productiu des de la carpeta compartida i iniciar sessió amb el teu correu.');
+            closeForm(invitacio
+              ? 'Contrasenya desada. Avisa l’administrador del Centre Productiu perquè vinculi el teu compte. Quan et confirmi el vincle, podràs iniciar sessió.'
+              : 'Contrasenya desada. Ja pots iniciar sessió al Centre Productiu amb la contrasenya nova.');
             return;
           }
           if (response.status === 401 || response.status === 403) {
@@ -184,7 +187,9 @@
               error.textContent = 'La contrasenya no compleix els requisits. Prova’n una de més llarga i variada.';
               break;
             case 'same_password':
-              error.textContent = 'Aquesta contrasenya ja és la del compte. Prova d’entrar al Centre Productiu o tria’n una de nova.';
+              error.textContent = invitacio
+                ? 'Aquesta contrasenya ja és la del compte. Avisa l’administrador del Centre Productiu perquè vinculi el teu compte.'
+                : 'Aquesta contrasenya ja és la del compte. Prova d’entrar al Centre Productiu o tria’n una de nova.';
               break;
             case 'reauthentication_needed':
             case 'reauthentication_not_valid':
