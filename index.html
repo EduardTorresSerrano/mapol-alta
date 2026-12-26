@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://yznmhlijceipodsjnmcw.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Contrasenya d’accés | Centre Productiu de MAPOL</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      color: #172635;
+      background: #eef2f4;
+      line-height: 1.55;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.25rem; }
+    main {
+      width: min(100%, 30rem);
+      padding: clamp(1.4rem, 5vw, 2.5rem);
+      background: #fff;
+      border: 1px solid #d5dee3;
+      border-top: 5px solid #176450;
+      border-radius: .85rem;
+      box-shadow: 0 12px 35px #24384813;
+    }
+    header p { margin: 0; color: #176450; font-weight: 700; }
+    h1 { margin: .4rem 0 1.15rem; line-height: 1.15; font-size: clamp(1.6rem, 7vw, 2.1rem); }
+    p { margin: 0 0 1rem; }
+    p:empty { display: none; }
+    [hidden] { display: none !important; }
+    label { display: block; font-weight: 650; margin: 1rem 0 .25rem; }
+    input, button { font: inherit; border-radius: .4rem; }
+    input { width: 100%; padding: .65rem .75rem; border: 1px solid #758795; }
+    input:focus-visible, button:focus-visible { outline: 3px solid #3e8776; outline-offset: 3px; }
+    button {
+      margin-top: 1.25rem;
+      width: 100%;
+      padding: .7rem;
+      border: 0;
+      color: #fff;
+      background: #176450;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .7; cursor: wait; }
+    #error { color: #a12525; margin-top: .75rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p>Centre Productiu de MAPOL</p>
+      <h1>Estableix la contrasenya</h1>
+    </header>
+    <p id="status" role="status">Comprovant l’enllaç…</p>
+    <noscript>Activa JavaScript i torna a obrir l’enllaç del correu.</noscript>
+    <form id="password-form" hidden>
+      <label for="password">Contrasenya nova</label>
+      <input id="password" type="password" autocomplete="new-password" aria-describedby="hint" minlength="12" required>
+      <small id="hint">Fes servir almenys 12 caràcters.</small>
+      <label for="confirmation">Repeteix la contrasenya</label>
+      <input id="confirmation" type="password" autocomplete="new-password" required>
+      <button id="submit" type="submit">Desa la contrasenya</button>
+    </form>
+    <p id="error" role="alert"></p>
+  </main>
+  <script>
+    (() => {
+      'use strict';
+
+      const authUrl = 'https://yznmhlijceipodsjnmcw.supabase.co/auth/v1';
+      const publishableKey = 'sb_publishable_B5IaML41EGBaLg-KaOE_aw_SO34W9Kh';
+      const status = document.getElementById('status');
+      const error = document.getElementById('error');
+      const form = document.getElementById('password-form');
+      const password = document.getElementById('password');
+      const confirmation = document.getElementById('confirmation');
+      const submit = document.getElementById('submit');
+
+      const hash = new URLSearchParams(location.hash.slice(1));
+      const query = new URLSearchParams(location.search);
+      const linkType = hash.get('type');
+      const hasLinkError = ['error', 'error_code', 'error_description'].some(
+        key => hash.has(key) || query.has(key)
+      );
+      let accessToken = hash.get('access_token');
+
+      // Remove callback credentials from the address bar without persisting them.
+      if (location.search || location.hash) {
+        history.replaceState(null, '', location.pathname);
+      }
+      hash.delete('access_token');
+      hash.delete('refresh_token');
+
+      function closeForm(message) {
+        accessToken = null;
+        form.reset();
+        form.hidden = true;
+        error.textContent = '';
+        status.textContent = message;
+      }
+
+      function requestUser(method, body) {
+        const headers = {
+          apikey: publishableKey,
+          Authorization: 'Bearer ' + accessToken
+        };
+        if (body) headers['Content-Type'] = 'application/json';
+        return fetch(authUrl + '/user', {
+          method,
+          headers,
+          body,
+          cache: 'no-store',
+          credentials: 'omit',
+          redirect: 'error',
+          signal: AbortSignal.timeout(15000)
+        });
+      }
+
+      const invalidMessage = 'Aquest enllaç ha caducat, ja s’ha utilitzat o la sessió ha expirat. Demana un enllaç nou a la persona que gestiona els accessos.';
+      const connectionMessage = 'No s’ha pogut connectar amb Supabase. Comprova la connexió.';
+
+      async function openForm() {
+        if (hasLinkError) {
+          closeForm(invalidMessage);
+          return;
+        }
+        if (!accessToken || !['invite', 'recovery'].includes(linkType)) {
+          closeForm('Obre l’enllaç d’invitació o de recuperació que has rebut per correu.');
+          return;
+        }
+
+        try {
+          const response = await requestUser('GET');
+          if (response.status === 401 || response.status === 403) {
+            closeForm(invalidMessage);
+            return;
+          }
+          if (!response.ok) {
+            closeForm(connectionMessage + ' Si el problema continua, contacta amb la persona que gestiona els accessos.');
+            return;
+          }
+          const user = await response.json();
+          if (!user.id || !user.email) {
+            closeForm(invalidMessage);
+            return;
+          }
+          status.textContent = 'Correu del compte: ' + user.email;
+          form.hidden = false;
+          password.focus();
+        } catch {
+          closeForm(connectionMessage + ' Si ja has obert la invitació, pot ser que necessitis un enllaç nou.');
+        }
+      }
+
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!accessToken || submit.disabled) return;
+        error.textContent = '';
+        if (password.value.length < 12) {
+          error.textContent = 'La contrasenya ha de tenir almenys 12 caràcters.';
+          password.focus();
+          return;
+        }
+        if (password.value !== confirmation.value) {
+          error.textContent = 'Les contrasenyes no coincideixen.';
+          confirmation.focus();
+          return;
+        }
+
+        submit.disabled = true;
+        submit.textContent = 'Desant…';
+
+        try {
+          const response = await requestUser('PUT', JSON.stringify({ password: password.value }));
+          if (response.ok) {
+            closeForm('Contrasenya desada. Ja pots obrir el Centre Productiu des de la carpeta compartida i iniciar sessió amb el teu correu.');
+            return;
+          }
+          if (response.status === 401 || response.status === 403) {
+            closeForm(invalidMessage);
+            return;
+          }
+          const result = await response.json().catch(() => ({}));
+          switch (result.code || result.error_code) {
+            case 'weak_password':
+              error.textContent = 'La contrasenya no compleix els requisits. Prova’n una de més llarga i variada.';
+              break;
+            case 'same_password':
+              error.textContent = 'Aquesta contrasenya ja és la del compte. Prova d’entrar al Centre Productiu o tria’n una de nova.';
+              break;
+            case 'reauthentication_needed':
+            case 'reauthentication_not_valid':
+              closeForm(invalidMessage);
+              break;
+            default:
+              error.textContent = 'Supabase no ha pogut desar la contrasenya. Torna-ho a provar.';
+          }
+        } catch {
+          error.textContent = connectionMessage + ' Pots tornar a provar de desar-la.';
+        } finally {
+          submit.disabled = false;
+          submit.textContent = 'Desa la contrasenya';
+        }
+      });
+
+      void openForm();
+    })();
+  </script>
+</body>
+</html>
